@@ -1,0 +1,20 @@
+ardy_mini
+Copyright 2026 kiarina
+
+An unofficial Dart runtime for ARDY Mini. It is not affiliated with or
+endorsed by intsuc, NVIDIA or Meta.
+
+This package contains code ported to Dart from ARDY Mini
+(https://github.com/intsuc/ardy-mini, commit 5e9ce2da), Copyright 2026
+intsuc, licensed under the Apache License, Version 2.0. Each ported file
+carries a notice naming its source file and stating that it was modified.
+ARDY Mini's LICENSE and NOTICE are reproduced in third_party/ardy-mini/; its
+NOTICE reads in part: "This repository is an unofficial derivative of ARDY:
+https://github.com/nv-tlabs/ardy".
+
+No model weights are included. The model
+(https://huggingface.co/intsuc/Llama-3-ARDY-Mini-Core40-Browser) is
+downloaded at run time and is governed by its own terms (MODEL_TERMS.md in
+the model repository):
+- Built with Meta Llama 3.
+- Licensed by NVIDIA Corporation under the NVIDIA Open Model License.

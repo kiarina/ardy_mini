@@ -1,0 +1,6 @@
+.dart_tool/
+build/
+pubspec.lock
+.DS_Store
+node_modules/
+/work/

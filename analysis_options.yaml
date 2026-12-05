@@ -1,0 +1,8 @@
+include: package:lints/recommended.yaml
+
+analyzer:
+  exclude:
+    - example/flutter_vrm/**
+
+formatter:
+  page_width: 120
