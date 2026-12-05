@@ -1,0 +1,4 @@
+tags:
+  model:
+    # Needs ARDY_MODEL_DIR and ARDY_GOLDEN_DIR; skipped without them.
+    timeout: 5m
