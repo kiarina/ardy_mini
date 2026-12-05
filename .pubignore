@@ -1,0 +1,12 @@
+# .pubignore replaces .gitignore for the archive, so the build outputs must be listed here too.
+.dart_tool/
+build/
+pubspec.lock
+.DS_Store
+node_modules/
+work/
+tasks/
+AGENTS.md
+CLAUDE.md
+tool/reference/
+example/flutter_vrm/

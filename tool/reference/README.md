@@ -17,7 +17,7 @@ The upstream files are Apache-2.0, Copyright (c) 2026 intsuc; see `../../third_p
 
 ## Generation (golden) outputs
 
-Not committed (about 3 MB of model output per run). Make them, then run the model test:
+Not committed (about 0.5 MB of model output). Make them, then run the model test:
 
 ```sh
 dart run example/main.dart --cache work/cache --download-only   # prints the model directory
