@@ -1,0 +1,76 @@
+{
+ "bodies": 16,
+ "workers": 1,
+ "change_every_seconds": 1.2,
+ "load_ms": [
+  678.709
+ ],
+ "dart": "3.13.2 (stable) (Tue Aug 25 01:01:12 2026 -0700) on \"macos_arm64\"",
+ "cpus": 16,
+ "phases": [
+  {
+   "phase": "steady",
+   "seconds": 20.007,
+   "stall_seconds_per_body_mean": 0.0,
+   "stall_seconds_per_body_max": 0.0,
+   "stalls_total": 0,
+   "requests": {
+    "append": 160
+   },
+   "generation_ms": {
+    "n": 167,
+    "median": 116.89,
+    "p90": 127.593,
+    "max": 145.731
+   },
+   "queue_ms": {
+    "n": 167,
+    "median": 1001.016,
+    "p90": 1302.255,
+    "max": 1344.098
+   },
+   "retarget_ms": {
+    "n": 167,
+    "median": 0.977,
+    "p90": 2.238,
+    "max": 5.926
+   },
+   "change_to_visible_ms": null
+  },
+  {
+   "phase": "changes",
+   "seconds": 40.003,
+   "stall_seconds_per_body_mean": 0.079,
+   "stall_seconds_per_body_max": 0.22,
+   "stalls_total": 24,
+   "requests": {
+    "branch": 34,
+    "append": 305
+   },
+   "generation_ms": {
+    "n": 332,
+    "median": 117.196,
+    "p90": 126.565,
+    "max": 167.544
+   },
+   "queue_ms": {
+    "n": 332,
+    "median": 1182.817,
+    "p90": 1347.71,
+    "max": 1538.839
+   },
+   "retarget_ms": {
+    "n": 332,
+    "median": 0.95,
+    "p90": 2.228,
+    "max": 6.126
+   },
+   "change_to_visible_ms": {
+    "n": 33,
+    "median": 942.511,
+    "p90": 1544.704,
+    "max": 1827.837
+   }
+  }
+ ]
+}

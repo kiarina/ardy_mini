@@ -142,7 +142,7 @@ final class ArdyRuntime {
   ArdyRuntime._(this.manifest, this.tokenizer, this._textEncoder, this._denoiser, this._decoder, this.loadMilliseconds);
 
   /// Loads the model in [modelDirectory] (the directory holding `model.json`,
-  /// the three `.onnx` files and `tokenizer/`; see [ArdyModelStore]) and opens
+  /// the three `.onnx` files and `tokenizer/`; see `ArdyModelStore`) and opens
   /// the graphs with [backend].
   static ArdyRuntime load(String modelDirectory, ArdyBackend backend) {
     final watch = Stopwatch()..start();
