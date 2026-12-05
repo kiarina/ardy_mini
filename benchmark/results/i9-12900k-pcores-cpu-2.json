@@ -1,0 +1,77 @@
+{
+ "bodies": 2,
+ "workers": 1,
+ "backend": "onnxruntime_ffi 1.24.4 (cpu)",
+ "change_every_seconds": 1.2,
+ "load_ms": [
+  1374.257
+ ],
+ "dart": "3.13.2 (stable) (Tue Aug 25 01:01:12 2026 -0700) on \"windows_x64\"",
+ "cpus": 24,
+ "phases": [
+  {
+   "phase": "steady",
+   "seconds": 20.012,
+   "stall_seconds_per_body_mean": 0.0,
+   "stall_seconds_per_body_max": 0.0,
+   "stalls_total": 0,
+   "requests": {
+    "append": 20
+   },
+   "generation_ms": {
+    "n": 20,
+    "median": 410.465,
+    "p90": 439.564,
+    "max": 470.785
+   },
+   "queue_ms": {
+    "n": 20,
+    "median": -0.239,
+    "p90": -0.123,
+    "max": -0.112
+   },
+   "retarget_ms": {
+    "n": 20,
+    "median": 1.448,
+    "p90": 2.103,
+    "max": 2.189
+   },
+   "change_to_visible_ms": null
+  },
+  {
+   "phase": "changes",
+   "seconds": 20.0,
+   "stall_seconds_per_body_mean": 0.0,
+   "stall_seconds_per_body_max": 0.0,
+   "stalls_total": 0,
+   "requests": {
+    "branch": 17,
+    "append": 17
+   },
+   "generation_ms": {
+    "n": 33,
+    "median": 407.984,
+    "p90": 451.061,
+    "max": 537.422
+   },
+   "queue_ms": {
+    "n": 33,
+    "median": -0.024,
+    "p90": 155.538,
+    "max": 190.425
+   },
+   "retarget_ms": {
+    "n": 33,
+    "median": 1.417,
+    "p90": 1.892,
+    "max": 2.314
+   },
+   "change_to_visible_ms": {
+    "n": 16,
+    "median": 964.233,
+    "p90": 971.273,
+    "max": 980.701
+   }
+  }
+ ]
+}

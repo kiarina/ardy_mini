@@ -9,5 +9,6 @@
   `vrm-retarget.ts`.
 - Runs on ONNX Runtime through onnxruntime_ffi by default (`OnnxRuntimeBackend`): the CPU on macOS and Linux,
   DirectML on Windows when available, with a CPU fallback. Checked on macOS arm64 (CPU, bit-exact) and Windows x64
-  (DirectML and CPU, within 1.1e-4 of the macOS reference).
+  (DirectML and CPU, within 1.1e-4 of the macOS reference). On CPUs that mix performance and efficiency cores, the
+  CPU thread count defaults to the performance cores (2.4 times faster on a Core i9-12900K).
 - Pluggable backend interface (`ArdyBackend`); a fonnx adapter is in `example/fonnx/`.

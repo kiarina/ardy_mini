@@ -100,8 +100,9 @@ onnxruntime_ffi's `libonnxruntime`, so that example sets onnxruntime_ffi's hook 
 - Load: 0.6 s for the three graphs on an Apple M4 Max CPU (already downloaded), 1.5 s on a Core i9-12900K CPU, 2–3 s
   with DirectML. Memory: about 1 GB per loaded runtime.
 - One chunk (40 frames = 2 s of motion): 0.12 s on the M4 Max CPU (text encoding 2–6 ms, denoising 10 steps,
-  decoding, and retargeting 1 ms); 0.70 s on the Core i9-12900K CPU; on an RTX 3080 Ti with DirectML 0.05 s in the lab
-  with the GPU free, but 0.37–0.41 s here with 11.4 of its 12 GB used by other apps (see below).
+  decoding, and retargeting 1 ms); 0.41 s on the Core i9-12900K CPU with 8 threads (its performance cores, the default;
+  0.7–1.0 s with ONNX Runtime's own thread count); on an RTX 3080 Ti with DirectML 0.05 s with the GPU free, but
+  0.37–0.51 s with 11.4–11.6 of its 12 GB used by other apps (see below).
 - Download: the fp32 model is about 720 MB compressed and 775 MB on disk.
 
 **How many bodies at once** (`benchmark/concurrency.dart`): each body plays at 20 fps and keeps generating ahead of
@@ -120,7 +121,9 @@ and serves its bodies in arrival order. "Steady": 20 s without prompt changes. "
 | RTX 3080 Ti, DirectML (ORT 1.24.4), GPU memory 11.4 / 12 GB in use | 1 | 4 | 0 | 0 – 0.7 s / 1.0 s | 0.97–1.40 s / 1.0–2.1 s | 374–409 ms |
 | | 1 | 6 | 3.1 s / 3.4 s | 10.9 s / 11.6 s | 1.56 s / 2.49 s | 384 ms |
 | | 1 | 8 | 7.4 s / 8.0 s | 18.2 s / 18.9 s | 2.09 s / 3.34 s | 387 ms |
-| Core i9-12900K, CPU (ORT 1.24.4) | 1 | 1 | 0 | 0 | 0.95 s / 0.97 s | 700 ms |
+| Core i9-12900K, CPU (ORT 1.24.4), 8 threads (default since 0.1.0) | 1 | 1 | 0 | 0 | — | 408 ms |
+| | 1 | 2 | 0 | 0 | — | 410 ms |
+| Core i9-12900K, CPU (ORT 1.24.4), ONNX Runtime's default threads | 1 | 1 | 0 | 0 | 0.95 s / 0.97 s | 700 ms |
 | | 1 | 2 | 0.5 s / 0.5 s | 9.8 s / 10.0 s | 1.79 s / 2.81 s | 1,036 ms |
 
 - **Apple M4 Max CPU: about 16 bodies in real time on one model, also with frequent prompt changes; 20 is too many.**
@@ -131,8 +134,11 @@ and serves its bodies in arrival order. "Steady": 20 s without prompt changes. "
   instead of the 0.05 s the lab measured on the same GPU. The onnxruntime_ffi project saw the same slowdown with
   Python's onnxruntime-directml under the same conditions. With the GPU free, expect roughly 2 s / 0.05 s; not
   measured here.
-- **Core i9-12900K CPU: 1 body.** The Windows numbers are from the interactive desktop session; over plain SSH the CPU
-  was about 5 times slower in the lab.
+- **Core i9-12900K CPU: at least 2 bodies with 8 threads** (one per performance core; the default on CPUs that mix
+  performance and efficiency cores, via onnxruntime_ffi's `performanceCoreCount()`). With ONNX Runtime's own thread
+  count, which also uses the efficiency cores, one chunk took 0.7–1.0 s and only 1 body kept up. With the GPU nearly
+  full, the CPU (0.41 s) was faster than DirectML (0.49 s in the same session). The Windows numbers are from the
+  interactive desktop session; over plain SSH the CPU was about 5 times slower in the lab.
 - "Change → on screen" is mostly the deliberate one-second replan buffer.
 - Raw results: [benchmark/results/](benchmark/results/).
 
@@ -161,8 +167,9 @@ dart test   # no model needed: random, tokenizer, retargeting (against the TypeS
   1.1e-4 of the macOS reference, the same foot contacts). Linux, iOS and Android have not been tried.
 - Only the fp32 model variant is tested. English prompts only (the text encoder is English MiniLM).
 - Text-only conditioning; no motion constraints or initial pose other than position and heading.
-- The model is slow on weaker CPUs (Core i9-12900K: 0.7–1.0 s per chunk); use DirectML on Windows (the default) or
-  another GPU provider. DirectML speed depends heavily on free GPU memory.
+- On CPUs that mix performance and efficiency cores, keep the thread count at the performance cores (the default):
+  ONNX Runtime's own count was 2.4 times slower on a Core i9-12900K. DirectML speed depends heavily on free GPU memory;
+  with the GPU nearly full the CPU was faster.
 - Retargeting maps ARDY's Core27 skeleton to the 24 VRM humanoid bones it covers (no fingers beyond the thumb
   metacarpal, no eyes or jaw).
 
