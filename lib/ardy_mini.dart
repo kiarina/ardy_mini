@@ -3,6 +3,7 @@
 /// An unofficial pure-Dart runtime for ARDY Mini (English text to human
 /// motion) with retargeting to VRM humanoid bones.
 ///
+/// - [ArdyModelStore] downloads and verifies the model.
 /// - [ArdyRuntime.load] opens it with an [ArdyBackend] (an ONNX Runtime
 ///   binding you choose).
 /// - [ArdySession.generate] turns prompts into motion chunks.
@@ -11,6 +12,7 @@ library;
 export 'src/backend.dart';
 export 'src/engine.dart';
 export 'src/manifest.dart';
+export 'src/model_store.dart';
 export 'src/random.dart' show PortableRandom, PortableRandomState, seedToUint32;
 export 'src/skeleton.dart';
 export 'src/tokenizer.dart';
