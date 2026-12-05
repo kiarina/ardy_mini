@@ -15,6 +15,7 @@ import 'package:path/path.dart' as p;
 
 import 'backend.dart';
 import 'manifest.dart';
+import 'onnxruntime_backend.dart';
 import 'random.dart';
 import 'tokenizer.dart';
 import 'windows.dart';
@@ -139,12 +140,24 @@ final class ArdyContinuationState {
 /// synchronous and block the calling isolate; run generation on a background
 /// isolate in an app.
 final class ArdyRuntime {
-  ArdyRuntime._(this.manifest, this.tokenizer, this._textEncoder, this._denoiser, this._decoder, this.loadMilliseconds);
+  ArdyRuntime._(
+    this.manifest,
+    this.tokenizer,
+    this._textEncoder,
+    this._denoiser,
+    this._decoder,
+    this.loadMilliseconds,
+    this.backend,
+    this._ownedBackend,
+  );
 
   /// Loads the model in [modelDirectory] (the directory holding `model.json`,
   /// the three `.onnx` files and `tokenizer/`; see `ArdyModelStore`) and opens
-  /// the graphs with [backend].
-  static ArdyRuntime load(String modelDirectory, ArdyBackend backend) {
+  /// the graphs with [backend] (default: a new [OnnxRuntimeBackend], which
+  /// picks DirectML on Windows when available and the CPU otherwise).
+  static ArdyRuntime load(String modelDirectory, [ArdyBackend? backend]) {
+    final ownedBackend = backend == null ? OnnxRuntimeBackend() : null;
+    final graphs = backend ?? ownedBackend!;
     final watch = Stopwatch()..start();
     final manifest = ArdyModelManifest.load(p.join(modelDirectory, 'model.json'));
     final tokenizer = ArdyTokenizer.fromFile(
@@ -155,7 +168,7 @@ final class ArdyRuntime {
     final opened = <ArdyGraphRunner>[];
     ArdyGraphRunner open(String name) {
       final started = watch.elapsedMicroseconds;
-      final runner = backend.open(p.join(modelDirectory, '$name.onnx'));
+      final runner = graphs.open(p.join(modelDirectory, '$name.onnx'));
       opened.add(runner);
       loadMs[name] = (watch.elapsedMicroseconds - started) / 1000;
       return runner;
@@ -166,11 +179,12 @@ final class ArdyRuntime {
       final textEncoder = open('text_encoder');
       final denoiser = open('denoiser');
       loadMs['total'] = watch.elapsedMicroseconds / 1000;
-      return ArdyRuntime._(manifest, tokenizer, textEncoder, denoiser, decoder, loadMs);
+      return ArdyRuntime._(manifest, tokenizer, textEncoder, denoiser, decoder, loadMs, graphs, ownedBackend);
     } catch (_) {
       for (final runner in opened) {
         runner.close();
       }
+      ownedBackend?.close();
       rethrow;
     }
   }
@@ -180,6 +194,10 @@ final class ArdyRuntime {
   final ArdyGraphRunner _textEncoder;
   final ArdyGraphRunner _denoiser;
   final ArdyGraphRunner _decoder;
+
+  /// The backend the graphs were opened with.
+  final ArdyBackend backend;
+  final OnnxRuntimeBackend? _ownedBackend;
 
   /// Milliseconds to open each graph, and `total`.
   final Map<String, double> loadMilliseconds;
@@ -205,6 +223,7 @@ final class ArdyRuntime {
     _textEncoder.close();
     _denoiser.close();
     _decoder.close();
+    _ownedBackend?.close();
   }
 }
 

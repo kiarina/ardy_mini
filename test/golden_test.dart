@@ -16,9 +16,16 @@ import 'package:ardy_mini/ardy_mini.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
-import '../example/fonnx_backend.dart';
-
 final _modelDir = Platform.environment['ARDY_MODEL_DIR'];
+
+/// ARDY_BACKEND: `auto` (default: onnxruntime_ffi, DirectML on Windows when
+/// available), `cpu` (onnxruntime_ffi on the CPU) or `directml`.
+ArdyBackend _backend() => switch (Platform.environment['ARDY_BACKEND'] ?? 'auto') {
+  'auto' => OnnxRuntimeBackend(),
+  'cpu' => OnnxRuntimeBackend.cpu(),
+  'directml' => OnnxRuntimeBackend(providers: const [ExecutionProvider.directML()], fallbackToCpu: false),
+  final other => throw ArgumentError('ARDY_BACKEND=$other'),
+};
 final _goldenDir = Platform.environment['ARDY_GOLDEN_DIR'];
 
 /// The reference was made on macOS arm64, where ONNX Runtime's CPU kernels
@@ -35,7 +42,9 @@ void main() {
   setUpAll(() {
     if (skip != null) return;
     index = jsonDecode(File(p.join(_goldenDir!, 'index.json')).readAsStringSync()) as Map<String, dynamic>;
-    runtime = ArdyRuntime.load(_modelDir!, FonnxBackend());
+    runtime = ArdyRuntime.load(_modelDir!, _backend());
+    printOnFailure('backend: ${runtime.backend.name}');
+    print('backend: ${runtime.backend.name}');
   });
   tearDownAll(() {
     if (skip == null) runtime.close();
@@ -101,7 +110,7 @@ void main() {
     final state = session.continuation().random;
     expect(state.seed, random['seed']);
     expect(state.state, random['state']);
-    printOnFailure(const JsonEncoder.withIndent(' ').convert(report));
+    print('max abs diff: ${jsonEncode(report)}');
   }, skip: skip);
 
   test('a restored continuation reproduces the next window', () {

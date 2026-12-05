@@ -1,6 +1,6 @@
 // How many bodies can generate motion at once and still play in real time?
 //
-//   dart run benchmark/concurrency.dart --model-dir <dir> --bodies 8 [--workers 1]
+//   dart run benchmark/concurrency.dart --model-dir <dir> --bodies 8 [--workers 1] [--provider auto|cpu|directml]
 //       [--steady 20] [--changes 40] [--every 1.2] [--out result.json]
 //
 // Each body plays its timeline at 20 fps and keeps ARDY generating ahead of
@@ -23,8 +23,6 @@ import 'dart:isolate';
 import 'dart:math' as math;
 
 import 'package:ardy_mini/ardy_mini.dart';
-
-import '../example/fonnx_backend.dart';
 
 const _prompts = [
   'A person waves with the right hand.',
@@ -112,6 +110,7 @@ Future<void> main(List<String> args) async {
   final steadySeconds = double.parse(option('steady', '20'));
   final changeSeconds = double.parse(option('changes', '40'));
   final every = double.parse(option('every', '1.2'));
+  final provider = option('provider', 'auto');
 
   final clock = Stopwatch()..start();
   int now() => clock.elapsedMicroseconds;
@@ -121,6 +120,7 @@ Future<void> main(List<String> args) async {
   final workerPorts = List<SendPort?>.filled(workerCount, null);
   final ready = Completer<void>();
   final loadMs = <double>[];
+  var backendName = '';
   final bodies = [for (var i = 0; i < bodyCount; i++) _Body(i)];
   _Phase? phase;
   final phases = <_Phase>[];
@@ -132,6 +132,7 @@ Future<void> main(List<String> args) async {
       case 'ready':
         workerPorts[m['worker'] as int] = m['port'] as SendPort;
         loadMs.add(m['loadMs'] as double);
+        backendName = m['backend'] as String;
         if (!workerPorts.contains(null)) ready.complete();
       case 'chunk':
         final body = bodies[m['body'] as int];
@@ -155,6 +156,7 @@ Future<void> main(List<String> args) async {
       replies.sendPort,
       clock.elapsedMicroseconds,
       DateTime.now().microsecondsSinceEpoch,
+      provider,
     ]);
   }
   await ready.future;
@@ -270,6 +272,7 @@ Future<void> main(List<String> args) async {
   final result = {
     'bodies': bodyCount,
     'workers': workerCount,
+    'backend': backendName,
     'change_every_seconds': every,
     'load_ms': loadMs,
     'dart': Platform.version,
@@ -295,7 +298,12 @@ Future<void> _worker(List<Object?> args) async {
   int mainNow() => DateTime.now().microsecondsSinceEpoch - mainStartEpochUs;
 
   final watch = Stopwatch()..start();
-  final runtime = ArdyRuntime.load(args[1] as String, FonnxBackend());
+  final runtime = ArdyRuntime.load(args[1] as String, switch (args[5] as String) {
+    'auto' => OnnxRuntimeBackend(),
+    'cpu' => OnnxRuntimeBackend.cpu(),
+    'directml' => OnnxRuntimeBackend(providers: const [ExecutionProvider.directML()], fallbackToCpu: false),
+    final other => throw ArgumentError('--provider $other'),
+  });
   final loadMs = watch.elapsedMicroseconds / 1000;
   final plan = createVrmRetargetPlan(
     runtime.manifest.skeleton,
@@ -304,7 +312,13 @@ Future<void> _worker(List<Object?> args) async {
   );
   final sessions = <int, ArdySession>{};
   final port = ReceivePort();
-  reply.send({'type': 'ready', 'worker': index, 'port': port.sendPort, 'loadMs': loadMs});
+  reply.send({
+    'type': 'ready',
+    'worker': index,
+    'port': port.sendPort,
+    'loadMs': loadMs,
+    'backend': runtime.backend.name,
+  });
   await for (final message in port) {
     if (message == null) break;
     final m = message as Map;

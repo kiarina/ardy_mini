@@ -12,7 +12,6 @@ dependencies:
     sdk: flutter
   ardy_mini:
     path: ../..
-  fonnx: ^1.2.1
   flutter_vrm: ^0.1.0-dev.2
   flutter_scene: ">=0.23.0 <0.25.0"
   vector_math: ^2.4.4

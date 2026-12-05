@@ -6,7 +6,6 @@ import 'dart:typed_data';
 
 import 'package:ardy_mini/ardy_mini.dart';
 
-import 'fonnx_backend.dart';
 
 /// Frames of one generation: per frame the hips position (3 values) then a
 /// quaternion (x, y, z, w) per bone of [Generator.bones].
@@ -71,7 +70,7 @@ class Generator {
   static Future<void> _main(List<Object?> args) async {
     final reply = args[0] as SendPort;
     final watch = Stopwatch()..start();
-    final runtime = ArdyRuntime.load(args[1] as String, FonnxBackend());
+    final runtime = ArdyRuntime.load(args[1] as String);
     final loadMs = watch.elapsedMicroseconds / 1000;
     final plan = createVrmRetargetPlan(
       runtime.manifest.skeleton,

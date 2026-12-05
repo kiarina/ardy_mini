@@ -3,8 +3,9 @@
 // An ArdyBackend on fonnx (https://pub.dev/packages/fonnx), which binds ONNX
 // Runtime through dart:ffi and fetches a CPU build of it in its build hook.
 //
-// ardy_mini does not depend on fonnx: copy this file into your app and add
-// `fonnx: ^1.2.1` to your dependencies if you want it. It uses fonnx's
+// ardy_mini uses onnxruntime_ffi by default. To use fonnx instead, copy this
+// file, add `fonnx: ^1.2.1` to your dependencies and set onnxruntime_ffi's
+// hook to `build: none` (see ../pubspec.yaml). It uses fonnx's
 // OrtSessionGraph from `package:fonnx/src/`, which is not part of fonnx's
 // public API, so pin the fonnx version you test with.
 

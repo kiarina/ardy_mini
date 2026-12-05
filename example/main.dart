@@ -13,13 +13,12 @@
 //   --hips-height <m>    the target VRM's hips height above its feet (default 0.8)
 //   --vrm0               the target is a VRM 0.x model
 //   --out <file>         output JSON (default motion.json)
+//   --provider <p>       auto (default: DirectML on Windows if available, else CPU) | cpu | directml
 //   --download-only      stop after downloading
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:ardy_mini/ardy_mini.dart';
-
-import 'fonnx_backend.dart';
 
 Future<void> main(List<String> args) async {
   String? option(String name, [String? fallback]) {
@@ -54,8 +53,8 @@ Future<void> main(List<String> args) async {
   }
   if (args.contains('--download-only')) return;
 
-  final runtime = ArdyRuntime.load(modelDir, FonnxBackend());
-  stderr.writeln('loaded in ${runtime.loadMilliseconds['total']!.round()} ms');
+  final runtime = ArdyRuntime.load(modelDir, _backend(option('provider', 'auto')!));
+  stderr.writeln('loaded in ${runtime.loadMilliseconds['total']!.round()} ms with ${runtime.backend.name}');
   final session = runtime.createSession(seed: int.parse(option('seed', '42')!));
   final fps = runtime.manifest.dimensions.fps;
   final chunks = <ArdyMotionChunk>[];
@@ -109,3 +108,10 @@ Future<void> main(List<String> args) async {
   );
   stderr.writeln('wrote ${motion.frameCount} frames to $out');
 }
+
+ArdyBackend _backend(String provider) => switch (provider) {
+  'auto' => OnnxRuntimeBackend(),
+  'cpu' => OnnxRuntimeBackend.cpu(),
+  'directml' => OnnxRuntimeBackend(providers: const [ExecutionProvider.directML()], fallbackToCpu: false),
+  _ => throw ArgumentError('--provider $provider'),
+};
