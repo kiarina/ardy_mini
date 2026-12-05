@@ -32,16 +32,15 @@
    flutter_vrm の例（`example/flutter_vrm/`）は下の「進捗」
 6. [x] 何体まで同時に作れるかを測る。Mac の CPU、Windows の DirectML と CPU で測った（下の「進捗」と README）。
    **ただし Windows の DirectML は GPU のメモリがほかのアプリで埋まった状態の数字**（12 GB 中 11.4 GB）。空いた状態で測り直すのは手順 11
-7. [ ] ライセンス: 写したコードは Apache-2.0 のまま（済み。元の `LICENSE`・`NOTICE` は `third_party/ardy-mini/`、各ファイルの頭に SPDX と写した元・変えたこと）。
+7. [x] ライセンスと公開: 写したコードは Apache-2.0 のまま（済み。元の `LICENSE`・`NOTICE` は `third_party/ardy-mini/`、各ファイルの頭に SPDX と写した元・変えたこと）。
    README の冒頭に非公式・出どころ・「Built with Meta Llama 3」・NVIDIA の表示・`MODEL_TERMS.md` への入り口（済み）。
-   **残り: 公開の文面と版をオーナーに見せてから pub.dev に出す**
+   0.1.0 を pub.dev に公開した（2026-12-05、オーナーの指示。タグ `v0.1.0`）
 8. [x] `onnxruntime_ffi` の実装（`OnnxRuntimeBackend`、`lib/src/onnxruntime_backend.dart`）をつないで既定にした。`ArdyRuntime.load(dir)` で backend を省くとこれ。
    Windows で本体に `DmlExecutionProvider` があれば DirectML、それ以外は CPU。DirectML でセッションが作れなければ CPU に落とす（`fallbackToCpu`、`openedWith`）。
    fonnx の例は別の pubspec の `example/fonnx/` に移した（fonnx と onnxruntime_ffi は同じ名前の `libonnxruntime` を同梱し、1 つのアプリに両方は入らない）
 9. [x] Windows で単体テストと golden（DirectML・CPU）を通し、同時の体数を測った（下の「進捗」）
-10. [ ] **`onnxruntime_ffi` の依存を pub.dev の版へ替える。** 今は GitHub の commit（`270b15e`）を固定した git の依存。pub.dev は git の依存を許さないので
-   **`ardy_mini` は `onnxruntime_ffi` を pub.dev に出した後でしか出せない**（今の `dart pub publish --dry-run` は git の依存で失敗する）。
-   替えたら `analysis_options.yaml` の `invalid_dependency: ignore` を消す
+10. [x] `onnxruntime_ffi` の依存を pub.dev の版（`^0.1.1`）へ替えた。CPU のスレッドの既定を `performanceCoreCount()`（P コアと E コアが混ざる CPU では P コアの数）にした。
+   Core i9-12900K で 1 窓 0.94〜1.06 秒 → 0.41 秒になり、2 体でも止まらない（`benchmark/results/i9-12900k-pcores-*.json`。GPU のメモリが埋まっていると DirectML（0.49 秒）より CPU が速い）
 11. [ ] Windows の GPU のメモリが空いた状態で DirectML の体数を測り直す（lab の 0.05 秒/窓なら 30 体ほどの見込み。未確認）。オーナーのアプリは閉じない。
    空いている時間に測るか、オーナーに頼む
 
@@ -91,6 +90,7 @@
 
 ## 次の一手
 
-1. `onnxruntime_ffi` を pub.dev に出したら、依存を hosted の版へ替える（手順 10）
-2. GPU が空いた状態で DirectML の体数を測り直す（手順 11）
-3. 公開の文面（README・pubspec の説明・版 `0.1.0`）と dry-run の結果をオーナーに見せ、了承を得てから pub.dev に出す
+1. **オーナーの作業: pub.dev の発行者を `kiarina.dev` へ移す**（今は個人のアカウントで出ている）
+2. GPU が空いた状態で DirectML の体数を測り直す（手順 11。Spirits のアプリ 3 つを止めると GPU のメモリは 0.8 GB になり、1 窓 0.042〜0.050 秒だった。体数は未計測）
+3. Windows の CPU（8 スレッド）で 3 体以上を測る
+4. Spirits Garden への組み込みは製品 `tasks/canvas.md` の段 7
