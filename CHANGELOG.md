@@ -1,4 +1,4 @@
-## 0.1.0-dev
+## 0.1.0
 
 - Model download and verification: the fp32 ARDY Mini model at a pinned Hugging Face commit, checked against a pinned
   `SHA256SUMS` and the hashes in `model.json`, decompressed into a cache directory, resumable.

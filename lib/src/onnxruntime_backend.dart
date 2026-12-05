@@ -22,13 +22,21 @@ final class OnnxRuntimeBackend implements ArdyBackend {
   ///
   /// [runtime] defaults to the library bundled by onnxruntime_ffi's build
   /// hook; pass `OnnxRuntime.open(path)` to use another library.
+  ///
+  /// [intraOpThreads] defaults to the number of performance cores on CPUs
+  /// that mix performance and efficiency cores (onnxruntime_ffi's
+  /// `performanceCoreCount()`, such as 8 on a Core i9-12900K), and to ONNX
+  /// Runtime's own choice elsewhere. On that i9 one window took 0.94–1.06 s
+  /// with ONNX Runtime's default and 0.39–0.43 s with 8 threads. Pass 0 to
+  /// always let ONNX Runtime decide.
   OnnxRuntimeBackend({
     OnnxRuntime? runtime,
     List<ExecutionProvider>? providers,
-    this.intraOpThreads,
+    int? intraOpThreads,
     this.fallbackToCpu = true,
   }) : _runtime = runtime ?? OnnxRuntime(),
-       _ownsRuntime = runtime == null {
+       _ownsRuntime = runtime == null,
+       intraOpThreads = intraOpThreads ?? performanceCoreCount() {
     this.providers = providers ?? _automaticProviders(_runtime);
   }
 
@@ -41,6 +49,9 @@ final class OnnxRuntimeBackend implements ArdyBackend {
 
   /// The providers sessions are created with (empty: CPU).
   late final List<ExecutionProvider> providers;
+
+  /// The intra-op thread count sessions are created with (null or 0: ONNX
+  /// Runtime decides).
   final int? intraOpThreads;
   final bool fallbackToCpu;
 
@@ -67,7 +78,7 @@ final class OnnxRuntimeBackend implements ArdyBackend {
   @override
   ArdyGraphRunner open(String modelPath) {
     Session create(List<ExecutionProvider> list) =>
-        _runtime.createSession(modelPath, SessionOptions(providers: list, intraOpThreads: intraOpThreads));
+        _runtime.createSession(modelPath, SessionOptions(providers: list, intraOpThreads: intraOpThreads == 0 ? null : intraOpThreads));
     Session session;
     try {
       session = create(providers);

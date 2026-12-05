@@ -4,7 +4,7 @@ description: >-
   model download and verification, the generation session, and retargeting
   to VRM humanoid bones. Runs on ONNX Runtime (CPU, or DirectML on Windows)
   through onnxruntime_ffi, or any binding you plug in.
-version: 0.1.0-dev
+version: 0.1.0
 repository: https://github.com/kiarina/ardy_mini
 issue_tracker: https://github.com/kiarina/ardy_mini/issues
 topics: [motion, animation, vrm, onnx, text-to-motion]
@@ -14,11 +14,7 @@ environment:
 
 dependencies:
   crypto: ^3.0.7
-  # Not on pub.dev yet; becomes a hosted constraint once it is published.
-  onnxruntime_ffi:
-    git:
-      url: https://github.com/kiarina/onnxruntime_ffi
-      ref: 270b15e396434149c51ed375f694de34c24650b4
+  onnxruntime_ffi: ^0.1.1
   path: ^1.9.1
   unorm_dart: ^0.3.4
 

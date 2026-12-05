@@ -1,9 +1,6 @@
 include: package:lints/recommended.yaml
 
 analyzer:
-  errors:
-    # onnxruntime_ffi is a git dependency until it is on pub.dev.
-    invalid_dependency: ignore
   exclude:
     - example/flutter_vrm/**
     - example/fonnx/**

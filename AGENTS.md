@@ -18,9 +18,7 @@
 - Flutter に依存しない Dart のパッケージ。flutter_vrm にも依存しない。VRM への写しの出力は「VRM の正規化された骨の局所の回転（骨の名前の文字列）と
   hips の位置」までで、flutter_vrm の `setNormalizedRotation` / `setHipsPosition` にそのまま渡せる（three-vrm と同じ約束。VRM 1.0 のモデル空間）
 - **既定の ONNX Runtime は `onnxruntime_ffi`**（`OnnxRuntimeBackend`。`ArdyRuntime.load(dir)` で backend を省くとこれ）。Windows で本体に
-  DirectML があれば DirectML、それ以外は CPU。DirectML のセッションが作れなければ CPU に落とす。`onnxruntime_ffi` は pub.dev に出るまで
-  GitHub の commit を固定した git の依存にする（pub.dev は git の依存を許さないので、`ardy_mini` は `onnxruntime_ffi` の公開の後でしか出せない。
-  `analysis_options.yaml` で `invalid_dependency` を消している。公開の前に戻す）
+  DirectML があれば DirectML、それ以外は CPU。DirectML のセッションが作れなければ CPU に落とす。`onnxruntime_ffi` は pub.dev の版に依存する（pub.dev は git の依存を許さないので、`onnxruntime_ffi` の口を変えるときは、先にそちらを出してから `ardy_mini` を上げる）
 - **結合は差し替えられるままにする。** `ArdyBackend` / `ArdyGraphRunner`（名前つきの float32・int64 のテンソルでグラフを走らせ、float32・bool の出力を受ける）。
   fonnx の実装は別の pubspec の `example/fonnx/` に置く。fonnx と `onnxruntime_ffi` はどちらも `libonnxruntime` を同梱し、1 つのアプリに両方は
   入らない（`Duplicate dynamic library file name` で build hook が止まる）ので、そこでは `onnxruntime_ffi` の hook を `build: none` にする
