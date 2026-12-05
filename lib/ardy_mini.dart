@@ -7,6 +7,8 @@
 /// - [ArdyRuntime.load] opens it with an [ArdyBackend] (an ONNX Runtime
 ///   binding you choose).
 /// - [ArdySession.generate] turns prompts into motion chunks.
+/// - [createVrmRetargetPlan] and [retargetMotionFrame] map the motion to VRM
+///   normalized bone rotations.
 library;
 
 export 'src/backend.dart';
@@ -16,3 +18,4 @@ export 'src/model_store.dart';
 export 'src/random.dart' show PortableRandom, PortableRandomState, seedToUint32;
 export 'src/skeleton.dart';
 export 'src/tokenizer.dart';
+export 'src/vrm_retarget.dart';
