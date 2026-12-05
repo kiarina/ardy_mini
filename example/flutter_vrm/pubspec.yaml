@@ -1,0 +1,24 @@
+name: ardy_mini_flutter_vrm_example
+description: Shows ardy_mini's generated motion on a VRM with flutter_vrm.
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.10.0
+  flutter: ">=3.47.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  ardy_mini:
+    path: ../..
+  fonnx: ^1.2.1
+  flutter_vrm: ^0.1.0-dev.2
+  flutter_scene: ">=0.23.0 <0.25.0"
+  vector_math: ^2.4.4
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

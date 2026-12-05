@@ -1,0 +1,13 @@
+# The flutter_scene commit flutter_vrm develops and tests on (flutter_vrm's
+# own pubspec_overrides.yaml); both packages come from the same commit.
+dependency_overrides:
+  flutter_scene:
+    git:
+      url: https://github.com/bdero/flutter_scene
+      path: packages/flutter_scene
+      ref: 0e263beb019bdde2ab3dbe18b2589fbbb838c905
+  scene:
+    git:
+      url: https://github.com/bdero/flutter_scene
+      path: packages/scene
+      ref: 0e263beb019bdde2ab3dbe18b2589fbbb838c905
