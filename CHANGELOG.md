@@ -7,4 +7,7 @@
 - The MiniLM BERT WordPiece tokenizer in Dart.
 - Retargeting to VRM humanoid bones (normalized local rotations and hips position), ported from ARDY Mini's
   `vrm-retarget.ts`.
-- Pluggable ONNX Runtime backend (`ArdyBackend`); a fonnx adapter is in `example/`.
+- Runs on ONNX Runtime through onnxruntime_ffi by default (`OnnxRuntimeBackend`): the CPU on macOS and Linux,
+  DirectML on Windows when available, with a CPU fallback. Checked on macOS arm64 (CPU, bit-exact) and Windows x64
+  (DirectML and CPU, within 1.1e-4 of the macOS reference).
+- Pluggable backend interface (`ArdyBackend`); a fonnx adapter is in `example/fonnx/`.

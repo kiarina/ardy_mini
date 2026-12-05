@@ -17,10 +17,13 @@
 
 - Flutter に依存しない Dart のパッケージ。flutter_vrm にも依存しない。VRM への写しの出力は「VRM の正規化された骨の局所の回転（骨の名前の文字列）と
   hips の位置」までで、flutter_vrm の `setNormalizedRotation` / `setHipsPosition` にそのまま渡せる（three-vrm と同じ約束。VRM 1.0 のモデル空間）
-- **ONNX Runtime の結合は差し替える。** パッケージは `ArdyBackend` / `ArdyGraphRunner`（名前つきの float32・int64 のテンソルでグラフを走らせ、
-  float32・bool の出力を受ける）だけを決め、ONNX Runtime のパッケージに依存しない。fonnx の実装は `example/fonnx_backend.dart` に置き、
-  依存は dev_dependencies だけ（fonnx の build hook が onnxruntime を取ってくるので、使わない利用者にまで負わせない。fonnx の `src/` を import するので公開の API でもない）。
-  `onnxruntime_ffi` の実装（CPU・DirectML）は、その口が固まってから足す（`tasks/ardy-mini-package.md`）
+- **既定の ONNX Runtime は `onnxruntime_ffi`**（`OnnxRuntimeBackend`。`ArdyRuntime.load(dir)` で backend を省くとこれ）。Windows で本体に
+  DirectML があれば DirectML、それ以外は CPU。DirectML のセッションが作れなければ CPU に落とす。`onnxruntime_ffi` は pub.dev に出るまで
+  GitHub の commit を固定した git の依存にする（pub.dev は git の依存を許さないので、`ardy_mini` は `onnxruntime_ffi` の公開の後でしか出せない。
+  `analysis_options.yaml` で `invalid_dependency` を消している。公開の前に戻す）
+- **結合は差し替えられるままにする。** `ArdyBackend` / `ArdyGraphRunner`（名前つきの float32・int64 のテンソルでグラフを走らせ、float32・bool の出力を受ける）。
+  fonnx の実装は別の pubspec の `example/fonnx/` に置く。fonnx と `onnxruntime_ffi` はどちらも `libonnxruntime` を同梱し、1 つのアプリに両方は
+  入らない（`Duplicate dynamic library file name` で build hook が止まる）ので、そこでは `onnxruntime_ffi` の hook を `build: none` にする
 - 写したファイル（`engine.dart`・`windows.dart`・`random.dart`・`skeleton.dart`・`vrm_retarget.dart`）は Apache-2.0 のまま。頭に SPDX と
   「intsuc/ardy-mini@5e9ce2da の何から写し、どう変えたか」を書く。元の `LICENSE`・`NOTICE` は `third_party/ardy-mini/` に置き、`NOTICE` で触れる
 - 数値は元の TypeScript とビット単位で合わせる。TypeScript の `Math.fround` と `Float32Array` への書き込みは、Dart では `Float32List` に書く所で
@@ -38,9 +41,12 @@
 - VRM への写しの正解は、元の TypeScript を Node で動かして作る（`tool/reference/` の `npm run retarget` → `test/fixtures/retarget_reference.json`）。
   差は JavaScript の `Math.hypot` の最後の桁だけ（許す差 1e-12）
 - 生成の照合（`test/golden_test.dart`）は、モデルと元の TypeScript の出力を用意して `ARDY_MODEL_DIR`・`ARDY_GOLDEN_DIR` を渡す（手順は `tool/reference/README.md`）。
-  macOS arm64 ではビット一致を求める。x64 の Windows は lab で最大 1e-4 の差だった（許す差 5e-4）
+  `ARDY_BACKEND=auto|cpu|directml` で実行プロバイダを選ぶ。macOS arm64 ではビット一致を求める（正解は onnxruntime-node 1.31.1、こちらは 1.32.0 でも一致）。
+  Windows x64 は DirectML・CPU とも最大 1.1e-4 の差（許す差 5e-4、接地は一致）
 - 何体まで同時に作れるかは `benchmark/concurrency.dart`。測り方と結果は README の「Performance」
-- Windows・DirectML の計測は別の PC で行う（手順はユーザーの環境のもので、ここには書かない）
+- Windows・DirectML の計測は別の PC の**デスクトップのセッション**で行う（手順はユーザーの環境のもので、ここには書かない）。
+  DirectML の時間は GPU のメモリの空きに大きく左右される（ほかのアプリで 12 GB 中 11.4 GB 使われていると 1 窓 0.38 秒、空いていれば lab で 0.05 秒）。
+  測るときは `nvidia-smi` の使用量を一緒に記録する
 
 ## 公開
 

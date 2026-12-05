@@ -13,7 +13,7 @@
 ## 決まったこと（オーナー、2026-12-05）
 
 - 自前のパッケージにする。リポジトリは `kiarina/ardy_mini`（公開）、名前は `ardy_mini`。説明に「非公式の Dart ランタイム」と書く
-- `onnxruntime_ffi`（agent の `tasks/onnxruntime-ffi-package.md`。別のエージェントが並行して作っている）に依存する予定。口が固まるまでは依存しない
+- `onnxruntime_ffi`（`kiarina/onnxruntime_ffi`）に依存し、既定の backend にする（2026-12-05 に実装。下の手順 8）
 - pub.dev への公開はまだ了承されていない（`dart pub publish --dry-run` まで）
 
 ## やること
@@ -30,14 +30,20 @@
 5. [x] VRM への写し（`vrm-retarget.ts`）を Dart に移した（`lib/src/vrm_retarget.dart`）。Flutter・flutter_vrm に依存しない。
    照合は、元の TypeScript を Node で動かした値（`tool/reference/src/retarget_expected.ts` → `test/fixtures/retarget_reference.json`）と比べる（下の「進捗」）。
    flutter_vrm の例（`example/flutter_vrm/`）は下の「進捗」
-6. [ ] 何体まで同時に作れるかを測る。**Mac の CPU は済み**（下の「進捗」と README）。**Windows（DirectML）は未**（`onnxruntime_ffi` の実装をつないでから、親のタスクが別の PC で測る）
+6. [x] 何体まで同時に作れるかを測る。Mac の CPU、Windows の DirectML と CPU で測った（下の「進捗」と README）。
+   **ただし Windows の DirectML は GPU のメモリがほかのアプリで埋まった状態の数字**（12 GB 中 11.4 GB）。空いた状態で測り直すのは手順 11
 7. [ ] ライセンス: 写したコードは Apache-2.0 のまま（済み。元の `LICENSE`・`NOTICE` は `third_party/ardy-mini/`、各ファイルの頭に SPDX と写した元・変えたこと）。
    README の冒頭に非公式・出どころ・「Built with Meta Llama 3」・NVIDIA の表示・`MODEL_TERMS.md` への入り口（済み）。
    **残り: 公開の文面と版をオーナーに見せてから pub.dev に出す**
-8. [ ] **`onnxruntime_ffi` の実装（`ArdyBackend`）をつなぐ。** その口が固まったら、`example/fonnx_backend.dart` と同じ形の実装を足す。
-   置き場所は、(a) `onnxruntime_ffi` に依存する別の library（`package:ardy_mini/onnxruntime_ffi_backend.dart`）にして既定にする、(b) example に置く、のどちらか。
-   (a) なら fonnx の例は外してよい。CPU と DirectML を選べるようにし、golden のテストもそれで流す
-9. [ ] Windows で golden のテスト（許す差 5e-4、接地は一致）と、DirectML で何体まで同時に作れるか（`benchmark/concurrency.dart`）を測り、README と下の「進捗」に足す
+8. [x] `onnxruntime_ffi` の実装（`OnnxRuntimeBackend`、`lib/src/onnxruntime_backend.dart`）をつないで既定にした。`ArdyRuntime.load(dir)` で backend を省くとこれ。
+   Windows で本体に `DmlExecutionProvider` があれば DirectML、それ以外は CPU。DirectML でセッションが作れなければ CPU に落とす（`fallbackToCpu`、`openedWith`）。
+   fonnx の例は別の pubspec の `example/fonnx/` に移した（fonnx と onnxruntime_ffi は同じ名前の `libonnxruntime` を同梱し、1 つのアプリに両方は入らない）
+9. [x] Windows で単体テストと golden（DirectML・CPU）を通し、同時の体数を測った（下の「進捗」）
+10. [ ] **`onnxruntime_ffi` の依存を pub.dev の版へ替える。** 今は GitHub の commit（`270b15e`）を固定した git の依存。pub.dev は git の依存を許さないので
+   **`ardy_mini` は `onnxruntime_ffi` を pub.dev に出した後でしか出せない**（今の `dart pub publish --dry-run` は git の依存で失敗する）。
+   替えたら `analysis_options.yaml` の `invalid_dependency: ignore` を消す
+11. [ ] Windows の GPU のメモリが空いた状態で DirectML の体数を測り直す（lab の 0.05 秒/窓なら 30 体ほどの見込み。未確認）。オーナーのアプリは閉じない。
+   空いている時間に測るか、オーナーに頼む
 
 ## 進捗
 
@@ -54,14 +60,28 @@
   1 窓は中央値 117 ms で体数によらない。ワーカー（モデル）を 2 つにしても増えない（1 窓が 2 倍の 192〜220 ms になる。ONNX Runtime がすでに全コアを使う）。
   指示 → 画面に出るまでは中央値 0.91〜0.97 秒（大半は 1 秒先から切り替える仕組み）。結果の JSON は `benchmark/results/`
 - 例: `example/main.dart`（CLI。JSON を書く）は動いた。`example/flutter_vrm/`（Flutter の macOS アプリ。生成は別の isolate、flutter_vrm で Seed-san を動かす）を Mac で build して動かし、手を振る・跳ぶの動きが出るのを撮って確かめた（撮った画像は VRM の絵なのでリポジトリに入れない）。公開物には入れない（`.pubignore`）
-- `dart pub publish --dry-run`: 0 warnings（117 KB）
+- `dart pub publish --dry-run`: 0 warnings（117 KB。onnxruntime_ffi に依存する前）
+
+### 2026-12-05（onnxruntime_ffi へ）
+
+- macOS（M4 Max、CPU）: `onnxruntime_ffi` が同梱する ONNX Runtime 1.32.0 でも、正解（onnxruntime-node 1.31.1）と**ビット一致**した（3 窓の 7 出力と hybrid トークンすべて差 0）。
+  正解を 1.32 で作り直す必要はなかった
+- Windows（Core i9-12900K + RTX 3080 Ti、デスクトップのセッション、DirectML 版 1.24.4）: 単体テスト 18 件と golden 3 件が通る。
+  正解との差の最大は DirectML 9.4e-5（hybrid 2.7e-5）、CPU 1.0e-4（hybrid 5.1e-6）。接地と分かち書きは一致（許す差 5e-4）
+- 何体まで（`benchmark/concurrency.dart`、Mac と同じ測り方）:
+  - Mac の CPU（onnxruntime_ffi）: 16 体は changes でも止まらない、20 体は止まる（1 窓 115〜116 ms）
+  - Windows の DirectML: **4 体**（1 窓 0.37〜0.41 秒）。6 体で steady 3.1 秒 / 20 秒止まる。計測の前後とも `nvidia-smi` で GPU のメモリ 11.4 / 12 GB 使用
+    （デスクトップのアプリが多数。WDDM なのでプロセスごとの量は出ない）。10 分おいた 2 回目も同じ状態・同じ速さだった
+  - Windows の CPU: **1 体**（1 窓 0.70 秒。2 体にすると 1 窓が 1.0 秒に伸び、止まる）
+- 結果の JSON と GPU のメモリの CSV は `benchmark/results/`
+- `dart pub publish --dry-run`: git の依存（`onnxruntime_ffi`）があるため失敗する（想定どおり。手順 10）
 
 ## 未検証の懸念
 
 - Windows・Linux・iOS・Android では動かしていない（lab では Windows x64 で同じ写しが動いた）
 - fp16 版は試していない（`ArdyModelSource(variant: 'fp16')` で取れるはずだが未確認）
 - ロックのファイルは別のプロセスどうしにしか効かない（macOS・Linux の fcntl のロックはプロセス単位）。同じプロセスの 2 つの isolate が同時に `ensure` すると重なりうる
-- `example/fonnx_backend.dart` は fonnx の `src/`（公開の API でない）を使う。fonnx の版を上げると壊れうる
+- `example/fonnx/lib/fonnx_backend.dart` は fonnx の `src/`（公開の API でない）を使う。fonnx の版を上げると壊れうる
 
 ## 踏んだ落とし穴
 
@@ -71,6 +91,6 @@
 
 ## 次の一手
 
-1. `onnxruntime_ffi` の口が固まったら、手順 8 の実装をつなぐ
-2. Windows で golden と同時の体数を測る（手順 9）
+1. `onnxruntime_ffi` を pub.dev に出したら、依存を hosted の版へ替える（手順 10）
+2. GPU が空いた状態で DirectML の体数を測り直す（手順 11）
 3. 公開の文面（README・pubspec の説明・版 `0.1.0`）と dry-run の結果をオーナーに見せ、了承を得てから pub.dev に出す

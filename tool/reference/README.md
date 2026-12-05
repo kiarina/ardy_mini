@@ -28,8 +28,9 @@ cd ../..
 ARDY_MODEL_DIR=<model dir> ARDY_GOLDEN_DIR=work/golden dart test test/golden_test.dart
 ```
 
-On macOS arm64 the Dart runtime (fonnx, ONNX Runtime 1.31.1 CPU) and onnxruntime-node 1.31.1 give identical bits. On
-other CPUs ONNX Runtime's kernels round differently and the test allows a small difference.
+On macOS arm64 the Dart runtime (onnxruntime_ffi with ONNX Runtime 1.32.0, or fonnx with 1.31.1, on the CPU) and
+onnxruntime-node 1.31.1 give identical bits. On Windows x64 (DirectML and CPU, 1.24.4) the outputs differ by up to
+1.1e-4 and the test allows 5e-4. `ARDY_BACKEND=auto|cpu|directml` picks the provider.
 
 ## Retargeting fixture
 

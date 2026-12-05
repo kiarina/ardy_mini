@@ -33,7 +33,7 @@ It generates 20 fps motion on ARDY's 27-joint skeleton. Each window is 40 frames
 import 'package:ardy_mini/ardy_mini.dart';
 
 final modelDir = await ArdyModelStore('/path/to/cache').ensure(onProgress: print);
-final runtime = ArdyRuntime.load(modelDir, FonnxBackend()); // see "Backends"
+final runtime = ArdyRuntime.load(modelDir); // ONNX Runtime: CPU, or DirectML on Windows (see "Backends")
 final session = runtime.createSession(seed: 42);
 
 final chunks = session.generate('A person waves with the right hand.', 80); // two 40-frame chunks
@@ -62,57 +62,81 @@ runtime.close();
 - The rotations follow three-vrm's normalized-rig convention (VRM 1.0 model space, relative to the T-pose), so they
   map directly to [flutter_vrm](https://pub.dev/packages/flutter_vrm)'s `setNormalizedRotation` and to three-vrm's
   normalized bone nodes. Pass `metaVersion: VrmMetaVersion.v0` for VRM 0.x models.
-- `generate` is synchronous and takes about 0.1 s per chunk on an Apple M4 Max CPU. In an app, run it on a background
+- `generate` is synchronous and takes about 0.12 s per chunk on an Apple M4 Max CPU. In an app, run it on a background
   isolate (see `example/flutter_vrm/`).
 - One runtime can serve many sessions (one per body). `session.continuation()` / `restore()` save and resume a stream,
   also through JSON.
-- The same seed, prompts and lengths give the same motion as ARDY Mini's browser runtime (bit-exact on macOS arm64).
+- The same seed, prompts and lengths give the same motion as ARDY Mini's TypeScript engine on ONNX Runtime's CPU
+  provider (bit-exact on macOS arm64; within about 1e-4 on Windows x64).
 
 ## Backends
 
-The package does not depend on an ONNX Runtime binding. It defines a small interface, `ArdyBackend` →
-`ArdyGraphRunner.run(inputs, outputs)` with named float32/int64 inputs and float32/bool outputs, and you choose the
-binding:
+`ArdyRuntime.load(dir)` runs the graphs on ONNX Runtime through
+[onnxruntime_ffi](https://github.com/kiarina/onnxruntime_ffi), whose build hook bundles the library:
 
-- [`example/fonnx_backend.dart`](example/fonnx_backend.dart): about 60 lines on [fonnx](https://pub.dev/packages/fonnx)
-  (ONNX Runtime 1.31 CPU, fetched by fonnx's build hook). Copy it into your app and add `fonnx` to your dependencies.
-  It reaches into `package:fonnx/src/`, so pin the fonnx version.
-- Your own: implement `ArdyBackend.open(path)` for any binding (for example one with the DirectML or CUDA execution
-  provider).
+| Platform | Library | Default provider |
+|---|---|---|
+| macOS arm64, Linux | CPU build 1.32.0 | CPU |
+| Windows x64 | DirectML build 1.24.4 (+ DirectML.dll) | DirectML if a Direct3D 12 GPU is there, else the CPU |
 
-This keeps apps that use another binding from downloading fonnx's ONNX Runtime.
+```dart
+ArdyRuntime.load(dir); // automatic, as above
+ArdyRuntime.load(dir, OnnxRuntimeBackend.cpu()); // CPU only
+ArdyRuntime.load(dir, OnnxRuntimeBackend(providers: [ExecutionProvider.directML(deviceId: 1)]));
+ArdyRuntime.load(dir, OnnxRuntimeBackend(runtime: OnnxRuntime.open('/path/to/libonnxruntime.so')));
+```
+
+If a session cannot be created with the chosen provider, `OnnxRuntimeBackend` falls back to the CPU
+(`fallbackToCpu: false` turns that off; `openedWith` tells what each graph got). onnxruntime_ffi's hook can be set to
+bundle the CPU build on Windows too (`hooks: user_defines: onnxruntime_ffi: build: cpu` in your app's pubspec).
+
+The backend is an interface, `ArdyBackend` → `ArdyGraphRunner.run(inputs, outputs)` with named float32/int64 inputs and
+float32/bool outputs, so any binding can be plugged in. [`example/fonnx/`](example/fonnx/) runs the model on
+[fonnx](https://pub.dev/packages/fonnx) instead (about 60 lines). An app cannot bundle both fonnx's and
+onnxruntime_ffi's `libonnxruntime`, so that example sets onnxruntime_ffi's hook to `build: none`.
 
 ## Performance
 
-Apple M4 Max (Mac Studio, 16 CPU cores), ONNX Runtime 1.31.1 CPU through fonnx, Dart 3.13:
-
-- Load: 0.6 s for the three graphs (already downloaded). Memory: about 1 GB per loaded runtime.
-- One chunk (40 frames = 2 s of motion): about 0.12 s (text encoding 2–6 ms, denoising 10 steps, decoding, and
-  retargeting 1 ms).
+- Load: 0.6 s for the three graphs on an Apple M4 Max CPU (already downloaded), 1.5 s on a Core i9-12900K CPU, 2–3 s
+  with DirectML. Memory: about 1 GB per loaded runtime.
+- One chunk (40 frames = 2 s of motion): 0.12 s on the M4 Max CPU (text encoding 2–6 ms, denoising 10 steps,
+  decoding, and retargeting 1 ms); 0.70 s on the Core i9-12900K CPU; on an RTX 3080 Ti with DirectML 0.05 s in the lab
+  with the GPU free, but 0.37–0.41 s here with 11.4 of its 12 GB used by other apps (see below).
 - Download: the fp32 model is about 720 MB compressed and 775 MB on disk.
 
 **How many bodies at once** (`benchmark/concurrency.dart`): each body plays at 20 fps and keeps generating ahead of
 its playhead like ARDY Mini's app; a prompt change regenerates from one second ahead. Each worker isolate loads one model
 and serves its bodies in arrival order. "Steady": 20 s without prompt changes. "Changes": 40 s, a prompt change every
-1.2 s, round robin. Stall: time playback waited for generation.
+1.2 s, round robin. Stall: time playback waited for generation, per body (mean / max).
 
-| Workers | Bodies | Steady: stall per body | Changes: stall per body (mean / max) | Change → on screen (median / max) | One chunk (median) |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8 | 0 s | 0 s / 0 s | 0.95 s / 0.99 s | 118 ms |
-| 1 | 12 | 0 s | 0 s / 0 s | 0.91 s / 1.03 s | 117 ms |
-| 1 | 16 | 0 s | 0.08 s / 0.22 s | 0.94 s / 1.83 s | 117 ms |
-| 1 | 20 | 3.4 s / 20 s | 8.1 s / 9.0 s | 1.65 s / 2.74 s | 117 ms |
-| 2 | 16 | 0 s | 0 s / 0 s | 0.91 s / 1.16 s | 192–210 ms |
-| 2 | 20 | 2.2 s / 20 s | 6.1 s / 7.1 s | 1.09 s / 3.04 s | 217–220 ms |
+| Machine, provider | Workers | Bodies | Steady: stall | Changes: stall | Change → on screen (median / max) | One chunk (median) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| M4 Max, CPU (onnxruntime_ffi, ORT 1.32.0) | 1 | 12 | 0 | 0 | 0.90 s / 1.02 s | 116 ms |
+| | 1 | 16 | 0 | 0 | 0.93 s / 1.17 s | 115 ms |
+| | 1 | 20 | 3.1 s / 3.3 s | 7.5 s / 8.5 s | 1.49 s / 2.97 s | 116 ms |
+| M4 Max, CPU (fonnx, ORT 1.31.1) | 1 | 16 | 0 | 0.08 s / 0.22 s | 0.94 s / 1.83 s | 117 ms |
+| | 2 | 16 | 0 | 0 | 0.91 s / 1.16 s | 192–210 ms |
+| | 2 | 20 | 2.2 s / 2.5 s | 6.1 s / 7.1 s | 1.09 s / 3.04 s | 217–220 ms |
+| RTX 3080 Ti, DirectML (ORT 1.24.4), GPU memory 11.4 / 12 GB in use | 1 | 4 | 0 | 0 – 0.7 s / 1.0 s | 0.97–1.40 s / 1.0–2.1 s | 374–409 ms |
+| | 1 | 6 | 3.1 s / 3.4 s | 10.9 s / 11.6 s | 1.56 s / 2.49 s | 384 ms |
+| | 1 | 8 | 7.4 s / 8.0 s | 18.2 s / 18.9 s | 2.09 s / 3.34 s | 387 ms |
+| Core i9-12900K, CPU (ORT 1.24.4) | 1 | 1 | 0 | 0 | 0.95 s / 0.97 s | 700 ms |
+| | 1 | 2 | 0.5 s / 0.5 s | 9.8 s / 10.0 s | 1.79 s / 2.81 s | 1,036 ms |
 
-- **About 16 bodies in real time on one model, 12 with frequent prompt changes.** The limit is 2 s divided by one
-  chunk's time (0.12 s ≈ 17), as in the WebView lab (where an M1 Max managed 2 bodies with WebGPU).
-- A second worker isolate (a second model, about 1 GB more) does not help: ONNX Runtime already uses all cores, so two
-  concurrent runs each take twice as long.
+- **Apple M4 Max CPU: about 16 bodies in real time on one model, also with frequent prompt changes; 20 is too many.**
+  The limit is 2 s divided by one chunk's time (0.12 s ≈ 17). A second worker isolate (a second model, about 1 GB
+  more) does not help: ONNX Runtime already uses all cores, so two concurrent runs each take twice as long.
+- **RTX 3080 Ti with DirectML: 4 bodies** in this run, because the GPU was nearly full: other desktop apps held 11.4
+  of its 12 GB (`nvidia-smi`, before and after every run, two runs ten minutes apart), and one chunk took 0.37–0.41 s
+  instead of the 0.05 s the lab measured on the same GPU. The onnxruntime_ffi project saw the same slowdown with
+  Python's onnxruntime-directml under the same conditions. With the GPU free, expect roughly 2 s / 0.05 s; not
+  measured here.
+- **Core i9-12900K CPU: 1 body.** The Windows numbers are from the interactive desktop session; over plain SSH the CPU
+  was about 5 times slower in the lab.
 - "Change → on screen" is mostly the deliberate one-second replan buffer.
 - Raw results: [benchmark/results/](benchmark/results/).
 
-Methodology and more numbers (Windows, DirectML, Python, CoreML, the bit-exactness check):
+Methodology and more numbers (Python, CoreML, the bit-exactness check):
 [labs/2026/12/05/ardy-mini-native-onnx](https://github.com/kiarina/labs/tree/main/2026/12/05/ardy-mini-native-onnx).
 
 ## Examples
@@ -133,12 +157,12 @@ dart test   # no model needed: random, tokenizer, retargeting (against the TypeS
 
 ## Limitations
 
-- Tested on macOS (Apple silicon). The lab also ran the same port on Windows x64 (CPU and DirectML), where outputs
-  differ from the macOS reference by up to 1e-4. Linux, iOS and Android have not been tried.
+- Tested on macOS (Apple silicon, CPU: bit-exact with the TypeScript engine) and Windows x64 (DirectML and CPU: within
+  1.1e-4 of the macOS reference, the same foot contacts). Linux, iOS and Android have not been tried.
 - Only the fp32 model variant is tested. English prompts only (the text encoder is English MiniLM).
 - Text-only conditioning; no motion constraints or initial pose other than position and heading.
-- The model can be slow on weaker CPUs (Core i9-12900K: 0.7–1.0 s per chunk in the lab); use a GPU execution
-  provider through your own backend there.
+- The model is slow on weaker CPUs (Core i9-12900K: 0.7–1.0 s per chunk); use DirectML on Windows (the default) or
+  another GPU provider. DirectML speed depends heavily on free GPU memory.
 - Retargeting maps ARDY's Core27 skeleton to the 24 VRM humanoid bones it covers (no fingers beyond the thumb
   metacarpal, no eyes or jaw).
 
